@@ -127,6 +127,19 @@ TEST(MacosGamepad, HidHatDirections) {
 }
 
 /**
+ * @brief Default to standard HID gamepad mode and allow selecting generic joystick mode.
+ */
+TEST(MacosGamepad, HidStandardModeSelection) {
+  HIDGamepad *defaultPad = [[HIDGamepad alloc] initWithIndex:0];
+  EXPECT_TRUE(defaultPad.standardMode);
+  [defaultPad release];
+
+  HIDGamepad *genericPad = [[HIDGamepad alloc] initWithIndex:1 standardMode:NO];
+  EXPECT_FALSE(genericPad.standardMode);
+  [genericPad release];
+}
+
+/**
  * @brief Intercept emulated events so disconnect can be tested without typing or clicking.
  */
 @interface RecordingGamepad: MacOSGamepad

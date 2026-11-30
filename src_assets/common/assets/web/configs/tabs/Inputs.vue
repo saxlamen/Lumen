@@ -136,6 +136,16 @@ watch(
       <div class="form-text">{{ $t(platform === 'macos' ? 'config.gamepad_driver_macos_desc' : 'config.gamepad_driver_desc') }}</div>
     </div>
 
+    <!-- macOS Native HID Gamepad Mode -->
+    <div class="mb-3" v-if="platform === 'macos' && config.controller === 'enabled' && config.gamepad_driver !== 'none'">
+      <label for="macos_hid_gamepad_mode" class="form-label">{{ $t('config.macos_hid_gamepad_mode') }}</label>
+      <select id="macos_hid_gamepad_mode" class="form-select" v-model="config.macos_hid_gamepad_mode">
+        <option value="standard">{{ $t('config.macos_hid_gamepad_mode_standard') }}</option>
+        <option value="generic">{{ $t('config.macos_hid_gamepad_mode_generic') }}</option>
+      </select>
+      <div class="form-text">{{ $t('config.macos_hid_gamepad_mode_desc') }}</div>
+    </div>
+
     <!-- Emulated Gamepad Type -->
     <div class="mb-3" v-if="config.controller === 'enabled' && config.gamepad_driver !== 'none'">
       <label for="gamepad" class="form-label">{{ $t('config.gamepad') }}</label>

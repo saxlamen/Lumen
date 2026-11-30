@@ -8,6 +8,7 @@
 
 #include "gamepad.h"
 #include "hid_gamepad.h"
+#include "src/config.h"
 #include "src/logging.h"
 #include "src/platform/virtualhid_input.h"
 
@@ -63,9 +64,10 @@ namespace platf::macos {
      */
     std::shared_ptr<gamepad_device_t> create_native_gamepad(int index) {
       auto device = std::make_shared<native_gamepad_t>();
-      device->hid = [[HIDGamepad alloc] initWithIndex:index];
+      const BOOL standard_mode = config::input.macos_hid_gamepad_mode != config::MACOS_HID_MODE_GENERIC;
+      device->hid = [[HIDGamepad alloc] initWithIndex:index standardMode:standard_mode];
       if (device->hid && [device->hid createDevice]) {
-        BOOST_LOG(info) << "macOS controller " << index << ": native HID";
+        BOOST_LOG(info) << "macOS controller " << index << ": native HID (" << (standard_mode ? "standard" : "generic") << ")";
         return device;
       }
       [device->hid release];

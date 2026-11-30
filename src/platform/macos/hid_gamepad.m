@@ -50,7 +50,7 @@ static const uint8_t kHIDReportDescriptor[] = {
   0x05,
   0x01,  // Usage Page (Generic Desktop)
   0x09,
-  0x04,  // Usage (Joystick) — generic, avoids SDL's GCController-only path
+  0x05,  // Usage (Gamepad) — overridden to 0x04 (Joystick) in generic mode
   0xA1,
   0x01,  // Collection (Application)
   0x85,
@@ -117,6 +117,12 @@ static const uint8_t kHIDReportDescriptor[] = {
   0x26,
   0xFF,
   0x00,  //   Logical Maximum (255)
+  0x35,
+  0x00,  //   Physical Minimum (0)
+  0x45,
+  0x00,  //   Physical Maximum (0)
+  0x65,
+  0x00,  //   Unit (None)
   0x75,
   0x08,  //   Report Size (8)
   0x95,
@@ -151,6 +157,133 @@ static const uint8_t kHIDReportDescriptor[] = {
   0xC0  // End Collection
 };
 
+/**
+ * @brief Xbox Wireless Controller (Bluetooth, 0x045E / 0x02FD) HID Report Descriptor.
+ *
+ * Layout (Report ID 0x01, 16 bytes after report ID):
+ *   - Left Stick X, Y: 2x uint16 (0..65535, center 32768)
+ *   - Right Stick X, Y: 2x uint16 (0..65535, center 32768)
+ *   - Left Trigger: 10-bit (0..1023) + 6-bit padding
+ *   - Right Trigger: 10-bit (0..1023) + 6-bit padding
+ *   - Hat Switch (1..8 = N..NW, 0 = neutral) + 4-bit padding
+ *   - 15 Buttons + 1-bit padding
+ *   - Consumer AC Back (1 bit) + 7-bit padding
+ */
+static const uint8_t kXboxOneSBTReportDescriptor[] = {
+  0x05, 0x01,        // Usage Page (Generic Desktop)
+  0x09, 0x05,        // Usage (Gamepad)
+  0xA1, 0x01,        // Collection (Application)
+  0x85, 0x01,        //   Report ID (1)
+  0x05, 0x01,        //   Usage Page (Generic Desktop)
+  0x09, 0x01,        //   Usage (Pointer)
+  0xA1, 0x00,        //   Collection (Physical)
+  0x09, 0x30,        //     Usage (X)
+  0x09, 0x31,        //     Usage (Y)
+  0x15, 0x00,        //     Logical Minimum (0)
+  0x27, 0xFF, 0xFF, 0x00, 0x00,  // Logical Maximum (65535)
+  0x95, 0x02,        //     Report Count (2)
+  0x75, 0x10,        //     Report Size (16)
+  0x81, 0x02,        //     Input (Data, Variable, Absolute)
+  0xC0,              //   End Collection
+  0x09, 0x01,        //   Usage (Pointer)
+  0xA1, 0x00,        //   Collection (Physical)
+  0x09, 0x32,        //     Usage (Z)
+  0x09, 0x35,        //     Usage (Rz)
+  0x15, 0x00,        //     Logical Minimum (0)
+  0x27, 0xFF, 0xFF, 0x00, 0x00,  // Logical Maximum (65535)
+  0x95, 0x02,        //     Report Count (2)
+  0x75, 0x10,        //     Report Size (16)
+  0x81, 0x02,        //     Input (Data, Variable, Absolute)
+  0xC0,              //   End Collection
+  0x05, 0x02,        //   Usage Page (Simulation Controls)
+  0x09, 0xC5,        //   Usage (Brake)
+  0x15, 0x00,        //   Logical Minimum (0)
+  0x26, 0xFF, 0x03,  //   Logical Maximum (1023)
+  0x95, 0x01,        //   Report Count (1)
+  0x75, 0x0A,        //   Report Size (10)
+  0x81, 0x02,        //   Input (Data, Variable, Absolute)
+  0x15, 0x00,        //   Logical Minimum (0)
+  0x25, 0x00,        //   Logical Maximum (0)
+  0x75, 0x06,        //   Report Size (6)
+  0x95, 0x01,        //   Report Count (1)
+  0x81, 0x03,        //   Input (Constant, Variable, Absolute)
+  0x05, 0x02,        //   Usage Page (Simulation Controls)
+  0x09, 0xC4,        //   Usage (Accelerator)
+  0x15, 0x00,        //   Logical Minimum (0)
+  0x26, 0xFF, 0x03,  //   Logical Maximum (1023)
+  0x95, 0x01,        //   Report Count (1)
+  0x75, 0x0A,        //   Report Size (10)
+  0x81, 0x02,        //   Input (Data, Variable, Absolute)
+  0x15, 0x00,        //   Logical Minimum (0)
+  0x25, 0x00,        //   Logical Maximum (0)
+  0x75, 0x06,        //   Report Size (6)
+  0x95, 0x01,        //   Report Count (1)
+  0x81, 0x03,        //   Input (Constant, Variable, Absolute)
+  0x05, 0x01,        //   Usage Page (Generic Desktop)
+  0x09, 0x39,        //   Usage (Hat switch)
+  0x15, 0x01,        //   Logical Minimum (1)
+  0x25, 0x08,        //   Logical Maximum (8)
+  0x35, 0x00,        //   Physical Minimum (0)
+  0x46, 0x3B, 0x01,  //   Physical Maximum (315)
+  0x66, 0x14, 0x00,  //   Unit (Degrees)
+  0x75, 0x04,        //   Report Size (4)
+  0x95, 0x01,        //   Report Count (1)
+  0x81, 0x42,        //   Input (Data, Variable, Absolute, Null State)
+  0x75, 0x04,        //   Report Size (4)
+  0x95, 0x01,        //   Report Count (1)
+  0x65, 0x00,        //   Unit (None)
+  0x45, 0x00,        //   Physical Maximum (0)
+  0x81, 0x03,        //   Input (Constant, Variable, Absolute)
+  0x05, 0x09,        //   Usage Page (Button)
+  0x19, 0x01,        //   Usage Minimum (1)
+  0x29, 0x0F,        //   Usage Maximum (15)
+  0x15, 0x00,        //   Logical Minimum (0)
+  0x25, 0x01,        //   Logical Maximum (1)
+  0x75, 0x01,        //   Report Size (1)
+  0x95, 0x0F,        //   Report Count (15)
+  0x81, 0x02,        //   Input (Data, Variable, Absolute)
+  0x75, 0x01,        //   Report Size (1)
+  0x95, 0x01,        //   Report Count (1)
+  0x81, 0x03,        //   Input (Constant, Variable, Absolute)
+  0x05, 0x0C,        //   Usage Page (Consumer)
+  0x0A, 0x24, 0x02,  //   Usage (AC Back)
+  0x15, 0x00,        //   Logical Minimum (0)
+  0x25, 0x01,        //   Logical Maximum (1)
+  0x75, 0x01,        //   Report Size (1)
+  0x95, 0x01,        //   Report Count (1)
+  0x81, 0x02,        //   Input (Data, Variable, Absolute)
+  0x75, 0x07,        //   Report Size (7)
+  0x95, 0x01,        //   Report Count (1)
+  0x81, 0x03,        //   Input (Constant, Variable, Absolute)
+  0xC0               // End Collection
+};
+
+typedef struct __attribute__((packed)) {
+  uint8_t reportId;      ///< Always 0x01
+  uint16_t leftStickX;   ///< 0..65535, center 32768
+  uint16_t leftStickY;   ///< 0..65535, center 32768
+  uint16_t rightStickX;  ///< 0..65535, center 32768
+  uint16_t rightStickY;  ///< 0..65535, center 32768
+  uint16_t leftTrigger;  ///< 0..1023
+  uint16_t rightTrigger; ///< 0..1023
+  uint8_t hatSwitch;     ///< 1..8 = N..NW, 0 = neutral
+  uint16_t buttons;      ///< Xbox BT 15-bit button mask
+  uint8_t acBack;        ///< bit 0 = Back/View
+} XboxOneSBTReport;
+
+/**
+ * @brief Build the HID report descriptor for standard (Xbox One S BT) or generic (0x04 Joystick) mode.
+ */
+static NSData *buildHIDReportDescriptor(BOOL standardMode) {
+  if (standardMode) {
+    return [NSData dataWithBytes:kXboxOneSBTReportDescriptor length:sizeof(kXboxOneSBTReportDescriptor)];
+  }
+  NSMutableData *data = [NSMutableData dataWithBytes:kHIDReportDescriptor length:sizeof(kHIDReportDescriptor)];
+  uint8_t *bytes = (uint8_t *) [data mutableBytes];
+  bytes[3] = 0x04;
+  return data;
+}
+
 @implementation HIDGamepad
 
 + (BOOL)isAvailable {
@@ -159,8 +292,7 @@ static const uint8_t kHIDReportDescriptor[] = {
   NSDictionary *props = @{
     @kIOHIDVendorIDKey: @(0x1209),  // Generic (pid.codes open-source VID)
     @kIOHIDProductIDKey: @(0x5853),  // Not in SDL's known controller database
-    @kIOHIDReportDescriptorKey: [NSData dataWithBytes:kHIDReportDescriptor
-                                               length:sizeof(kHIDReportDescriptor)],
+    @kIOHIDReportDescriptorKey: buildHIDReportDescriptor(YES),
   };
 
   IOHIDUserDeviceRef testDevice = IOHIDUserDeviceCreateWithProperties(
@@ -178,9 +310,14 @@ static const uint8_t kHIDReportDescriptor[] = {
 }
 
 - (instancetype)initWithIndex:(int)index {
+  return [self initWithIndex:index standardMode:YES];
+}
+
+- (instancetype)initWithIndex:(int)index standardMode:(BOOL)standardMode {
   self = [super init];
   if (self) {
     _gamepadIndex = index;
+    _standardMode = standardMode;
     _isConnected = NO;
     _hidDevice = NULL;
     _hidQueue = nil;
@@ -209,15 +346,22 @@ static const uint8_t kHIDReportDescriptor[] = {
   );
   _hidQueue = dispatch_queue_create([queueLabel UTF8String], attr);
 
-  NSDictionary *props = @{
+  NSDictionary *props = _standardMode ? @{
+    @kIOHIDVendorIDKey: @(0x045E),
+    @kIOHIDProductIDKey: @(0x02FD),
+    @kIOHIDManufacturerKey: @"Microsoft",
+    @kIOHIDProductKey: @"Xbox Wireless Controller",
+    @kIOHIDSerialNumberKey: [NSString stringWithFormat:@"SUNSHINE-%d", _gamepadIndex],
+    @kIOHIDTransportKey: @"Bluetooth",
+    @kIOHIDReportDescriptorKey: buildHIDReportDescriptor(YES),
+  } : @{
     @kIOHIDVendorIDKey: @(0x1209),  // Generic (pid.codes open-source VID)
     @kIOHIDProductIDKey: @(0x5853),  // Not in SDL's known controller database
     @kIOHIDManufacturerKey: @"Sunshine Virtual Gamepad",
     @kIOHIDProductKey: [NSString stringWithFormat:@"Sunshine Gamepad %d", _gamepadIndex],
     @kIOHIDSerialNumberKey: [NSString stringWithFormat:@"SUNSHINE-%d", _gamepadIndex],
     @kIOHIDTransportKey: @"USB",
-    @kIOHIDReportDescriptorKey: [NSData dataWithBytes:kHIDReportDescriptor
-                                               length:sizeof(kHIDReportDescriptor)],
+    @kIOHIDReportDescriptorKey: buildHIDReportDescriptor(NO),
   };
 
   _hidDevice = IOHIDUserDeviceCreateWithProperties(
@@ -239,21 +383,36 @@ static const uint8_t kHIDReportDescriptor[] = {
   _isConnected = YES;
 
   // Send initial neutral state
-  HIDGamepadReport report = {0};
-  report.reportId = 0x01;
-  report.hatSwitch = HAT_NONE;
-
-  IOReturn result = IOHIDUserDeviceHandleReportWithTimeStamp(
-    _hidDevice,
-    mach_absolute_time(),
-    (const uint8_t *) &report,
-    sizeof(report)
-  );
+  IOReturn result;
+  if (_standardMode) {
+    XboxOneSBTReport report = {0};
+    report.reportId = 0x01;
+    report.leftStickX = 32768;
+    report.leftStickY = 32768;
+    report.rightStickX = 32768;
+    report.rightStickY = 32768;
+    result = IOHIDUserDeviceHandleReportWithTimeStamp(
+      _hidDevice,
+      mach_absolute_time(),
+      (const uint8_t *) &report,
+      sizeof(report)
+    );
+  } else {
+    HIDGamepadReport report = {0};
+    report.reportId = 0x01;
+    report.hatSwitch = HAT_NONE;
+    result = IOHIDUserDeviceHandleReportWithTimeStamp(
+      _hidDevice,
+      mach_absolute_time(),
+      (const uint8_t *) &report,
+      sizeof(report)
+    );
+  }
   if (result != kIOReturnSuccess) {
     NSLog(@"[HIDGamepad] Warning: failed to send initial report for gamepad %d (0x%x)", _gamepadIndex, result);
   }
 
-  NSLog(@"[HIDGamepad] Gamepad %d created successfully (IOHIDUserDevice)", _gamepadIndex);
+  NSLog(@"[HIDGamepad] Gamepad %d created successfully (IOHIDUserDevice, %s)", _gamepadIndex, _standardMode ? "standard" : "generic");
   return YES;
 }
 
@@ -366,6 +525,38 @@ HIDGamepadReport HIDGamepadMakeReport(uint32_t buttons, int16_t lsX, int16_t lsY
   return report;
 }
 
+/**
+ * @brief Build an Xbox Wireless Controller (Bluetooth) HID report.
+ */
+static XboxOneSBTReport makeXboxOneSBTReport(uint32_t buttons, int16_t lsX, int16_t lsY, int16_t rsX, int16_t rsY, uint8_t lt, uint8_t rt) {
+  XboxOneSBTReport report = {0};
+  report.reportId = 0x01;
+  report.leftStickX = (uint16_t) ((int32_t) lsX + 32768);
+  report.leftStickY = (uint16_t) (32767 - (int32_t) lsY);
+  report.rightStickX = (uint16_t) ((int32_t) rsX + 32768);
+  report.rightStickY = (uint16_t) (32767 - (int32_t) rsY);
+  report.leftTrigger = (uint16_t) ((uint32_t) lt * 1023u / 255u);
+  report.rightTrigger = (uint16_t) ((uint32_t) rt * 1023u / 255u);
+
+  const uint8_t hat = dpadToHatSwitch(buttons);
+  report.hatSwitch = (hat == HAT_NONE) ? 0 : (uint8_t) (hat + 1);
+
+  uint16_t b = 0;
+  if (buttons & SF_A) b |= (1u << 0);
+  if (buttons & SF_B) b |= (1u << 1);
+  if (buttons & SF_X) b |= (1u << 3);
+  if (buttons & SF_Y) b |= (1u << 4);
+  if (buttons & SF_LEFT_BUTTON) b |= (1u << 6);
+  if (buttons & SF_RIGHT_BUTTON) b |= (1u << 7);
+  if (buttons & SF_START) b |= (1u << 11);
+  if (buttons & SF_HOME) b |= (1u << 12);
+  if (buttons & SF_LEFT_STICK) b |= (1u << 13);
+  if (buttons & SF_RIGHT_STICK) b |= (1u << 14);
+  report.buttons = b;
+  report.acBack = (buttons & SF_BACK) ? 1 : 0;
+  return report;
+}
+
 - (void)updateState:(uint32_t)buttons
          leftStickX:(int16_t)lsX
          leftStickY:(int16_t)lsY
@@ -377,14 +568,24 @@ HIDGamepadReport HIDGamepadMakeReport(uint32_t buttons, int16_t lsX, int16_t lsY
     return;
   }
 
-  HIDGamepadReport report = HIDGamepadMakeReport(buttons, lsX, lsY, rsX, rsY, lt, rt);
-
-  IOReturn result = IOHIDUserDeviceHandleReportWithTimeStamp(
-    _hidDevice,
-    mach_absolute_time(),
-    (const uint8_t *) &report,
-    sizeof(report)
-  );
+  IOReturn result;
+  if (_standardMode) {
+    XboxOneSBTReport report = makeXboxOneSBTReport(buttons, lsX, lsY, rsX, rsY, lt, rt);
+    result = IOHIDUserDeviceHandleReportWithTimeStamp(
+      _hidDevice,
+      mach_absolute_time(),
+      (const uint8_t *) &report,
+      sizeof(report)
+    );
+  } else {
+    HIDGamepadReport report = HIDGamepadMakeReport(buttons, lsX, lsY, rsX, rsY, lt, rt);
+    result = IOHIDUserDeviceHandleReportWithTimeStamp(
+      _hidDevice,
+      mach_absolute_time(),
+      (const uint8_t *) &report,
+      sizeof(report)
+    );
+  }
   if (result != kIOReturnSuccess) {
     NSLog(@"[HIDGamepad] Failed to send report for gamepad %d (0x%x)", _gamepadIndex, result);
   }

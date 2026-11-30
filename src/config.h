@@ -43,6 +43,8 @@ namespace config {
   inline constexpr std::string_view GAMEPAD_DRIVER_VIRTUALHID = "virtualhid";  ///< Use Virtual HID Broker for gamepads on Windows or macOS.
   inline constexpr std::string_view GAMEPAD_DRIVER_VIGEMBUS = "vigembus";  ///< Allow only ViGEmBus for Windows gamepads.
   inline constexpr std::string_view GAMEPAD_DRIVER_NONE = "none";  ///< Disable virtual gamepads on Windows and macOS.
+  inline constexpr std::string_view MACOS_HID_MODE_STANDARD = "standard";  ///< Advertise macOS native HID gamepad as Usage 0x05 (Gamepad).
+  inline constexpr std::string_view MACOS_HID_MODE_GENERIC = "generic";  ///< Advertise macOS native HID gamepad as Usage 0x04 (Joystick).
 
   // track modified config options
   inline config_map_t modified_config_settings;  ///< Configuration keys changed during the current parse or UI update.
@@ -316,6 +318,7 @@ namespace config {
 
     std::string gamepad;  ///< Virtual controller profile selected by configuration.
     std::string gamepad_driver;  ///< Virtual gamepad backend policy on Windows and macOS.
+    std::string macos_hid_gamepad_mode;  ///< macOS native HID gamepad descriptor mode ("standard" or "generic").
     bool ds4_back_as_touchpad_click;  ///< Map Back/Select to touchpad click for PlayStation-style gamepads.
     bool motion_as_ds4;  ///< Prefer PlayStation-style emulation for client gamepads with motion controls.
     bool touchpad_as_ds4;  ///< Prefer PlayStation-style emulation for client gamepads with touchpad input.

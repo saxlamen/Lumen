@@ -855,6 +855,7 @@ namespace config {
 
     "auto",  // Default gamepad profile.
     {},  // Windows requests a backend choice; macOS defaults to Virtual HID Broker.
+    "standard",  // Default macOS native HID gamepad mode.
     true,  // back as touchpad click enabled for PlayStation-style gamepads
     true,  // client gamepads with motion events use PlayStation-style emulation
     true,  // client gamepads with touchpads use PlayStation-style emulation
@@ -1917,6 +1918,10 @@ namespace config {
                                                                         GAMEPAD_DRIVER_VIGEMBUS,
                                                                         GAMEPAD_DRIVER_NONE,
                                                                       });
+    string_restricted_f(vars, "macos_hid_gamepad_mode", input.macos_hid_gamepad_mode, {
+                                                                                        MACOS_HID_MODE_STANDARD,
+                                                                                        MACOS_HID_MODE_GENERIC,
+                                                                                      });
     string_restricted_f(vars, "gamepad"s, input.gamepad, get_supported_gamepad_options());
 #ifdef _WIN32
     if (input.gamepad_driver == GAMEPAD_DRIVER_VIGEMBUS && input.gamepad != "auto"sv && input.gamepad != "x360"sv && input.gamepad != "ds4"sv) {

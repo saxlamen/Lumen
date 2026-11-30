@@ -50,6 +50,7 @@ extern "C" {
 @interface HIDGamepad: NSObject
 
 @property (nonatomic, assign) int gamepadIndex;  ///< Gamepad index.
+@property (nonatomic, assign) BOOL standardMode;  ///< Whether to advertise HID Usage 0x05 (Gamepad) instead of 0x04 (Joystick).
 @property (nonatomic, assign) BOOL isConnected;  ///< Is connected.
 @property (nonatomic, assign) IOHIDUserDeviceRef hidDevice;  ///< Hid device.
 @property (nonatomic, strong) dispatch_queue_t hidQueue;  ///< Hid queue.
@@ -61,11 +62,19 @@ extern "C" {
 + (BOOL)isAvailable;
 
 /**
- * @brief Init with index for the macOS controller.
+ * @brief Init with index for the macOS controller (defaults to standard Gamepad mode).
  * @param index Index.
  * @return Result of the controller operation.
  */
 - (instancetype)initWithIndex:(int)index;
+
+/**
+ * @brief Init with index and HID descriptor mode for the macOS controller.
+ * @param index Index.
+ * @param standardMode YES for HID Usage 0x05 (Gamepad), NO for HID Usage 0x04 (Joystick).
+ * @return Result of the controller operation.
+ */
+- (instancetype)initWithIndex:(int)index standardMode:(BOOL)standardMode;
 
 /**
  * @brief Creates the IOHIDUserDevice and sends an initial neutral-state report.
