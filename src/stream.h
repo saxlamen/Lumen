@@ -94,5 +94,13 @@ namespace stream {
      * @return PEM certificate associated with the session's client.
      */
     const std::string &client_cert(session_t &session);
+
+    /**
+     * @brief Dynamically adjust the video bitrate for all running sessions.
+     *
+     * @param bitrate_kbps Target bitrate in kilobits per second (1..800000).
+     * @return True if at least one running session received the update.
+     */
+    bool change_bitrate(int bitrate_kbps);
   }  // namespace session
 }  // namespace stream

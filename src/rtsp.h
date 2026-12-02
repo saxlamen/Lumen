@@ -103,6 +103,8 @@ namespace rtsp_stream {
     bool enable_hdr;  ///< Whether HDR streaming is requested.
     bool enable_sops;  ///< Whether sequence output protection is requested.
     std::string client_name;  ///< Friendly client name from initial pairing.
+    std::optional<bool> use_vdd;  ///< Client-requested virtual display override (useVdd=0/1).
+    std::string display_name;  ///< Client-requested target physical display name (display_name=...).
 
     std::optional<crypto::cipher::gcm_t> rtsp_cipher;  ///< AES-GCM cipher used once encrypted RTSP is negotiated.
     std::string rtsp_url_scheme;  ///< URL scheme selected by the RTSP SETUP flow.

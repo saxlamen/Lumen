@@ -16,6 +16,7 @@
     "nameKey": "config.category_input",
     "options": {
       "controller": "enabled",
+      "clipboard_sync": "enabled",
       "gamepad_driver": "",
       "macos_hid_gamepad_mode": "standard",
       "gamepad": "auto",

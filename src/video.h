@@ -551,6 +551,13 @@ namespace video {
      * @param last_frame Last frame.
      */
     virtual void invalidate_ref_frames(int64_t first_frame, int64_t last_frame) = 0;
+
+    /**
+     * @brief Dynamically update the target bitrate in Kbps.
+     *
+     * @param bitrate_kbps Target bitrate in kilobits per second.
+     */
+    virtual void set_bitrate(int /*bitrate_kbps*/) {}
   };
 
   // encoders

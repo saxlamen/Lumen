@@ -694,6 +694,17 @@ namespace video {
       return result;
     }
 
+    /**
+     * @brief Update the VideoToolbox compression session bitrate on the fly.
+     *
+     * @param bitrate_kbps Target bitrate in Kbps.
+     */
+    void set_bitrate(int bitrate_kbps) override {
+      if (device) {
+        device->set_bitrate(bitrate_kbps);
+      }
+    }
+
   private:
     std::unique_ptr<platf::vt_encode_device_t> device;
     bool force_idr = false;
@@ -2745,6 +2756,7 @@ namespace video {
     auto shutdown_event = mail->event<bool>(mail::shutdown);
     auto packets = mail::man->queue<packet_t>(mail::video_packets);
     auto idr_events = mail->event<bool>(mail::idr);
+    auto bitrate_events = mail->event<int>(mail::bitrate_kbps);
     auto invalidate_ref_frames_events = mail->event<std::pair<int64_t, int64_t>>(mail::invalidate_ref_frames);
 
     {
@@ -2764,6 +2776,12 @@ namespace video {
       while (invalidate_ref_frames_events->peek()) {
         if (auto frames = invalidate_ref_frames_events->pop(0ms)) {
           session->invalidate_ref_frames(frames->first, frames->second);
+        }
+      }
+
+      while (bitrate_events->peek()) {
+        if (auto kbps = bitrate_events->pop(0ms)) {
+          session->set_bitrate(*kbps);
         }
       }
 

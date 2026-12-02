@@ -21,6 +21,7 @@
 #include <boost/property_tree/json_parser.hpp>
 #include <boost/property_tree/ptree.hpp>
 #include <boost/property_tree/xml_parser.hpp>
+#include <nlohmann/json.hpp>
 #include <Simple-Web-Server/server_http.hpp>
 
 // local includes
@@ -35,6 +36,7 @@
 #include "platform/common.h"
 #include "process.h"
 #include "rtsp.h"
+#include "stream.h"
 #include "string_hash.h"
 #include "system_tray.h"
 #include "utility.h"
@@ -534,6 +536,17 @@ namespace nvhttp {
     launch_session->rtsp_url_scheme = launch_session->rtsp_cipher ? "rtspenc://"s : "rtsp://"s;
     launch_session->client_cert = last_verified_client_cert;
     launch_session->client_name = last_verified_client_name;
+
+    if (const auto it = args.find("useVdd"s); it != args.end()) {
+      if (it->second == "1" || it->second == "true") {
+        launch_session->use_vdd = true;
+      } else if (it->second == "0" || it->second == "false") {
+        launch_session->use_vdd = false;
+      }
+    }
+    if (const auto it = args.find("display_name"s); it != args.end() && !it->second.empty()) {
+      launch_session->display_name = it->second;
+    }
 
     // Generate the unique identifiers for this connection that we will send later during RTSP handshake
     std::array<unsigned char, 8> raw_payload;
@@ -1273,6 +1286,7 @@ namespace nvhttp {
 
     tree.put("root.appversion", VERSION);
     tree.put("root.GfeVersion", GFE_VERSION);
+    tree.put("root.SunshineVersion", std::string(VERSION) + " 杂鱼");
     tree.put("root.uniqueid", http::unique_id);
     tree.put("root.HttpsPort", net::map_port(PORT_HTTPS));
     tree.put("root.ExternalPort", net::map_port(PORT_HTTP));
@@ -1655,6 +1669,104 @@ namespace nvhttp {
    */
   std::pair<bool, std::string> get_client_status(const std::string_view cert_pem);
 
+  /**
+   * @brief Dynamically change the active stream bitrate via HTTPS GET /bitrate?bitrate=<kbps>.
+   *
+   * @param response HTTPS response object.
+   * @param request HTTPS request object.
+   */
+  void change_bitrate(resp_https_t response, req_https_t request) {
+    print_req<SunshineHTTPS>(request);
+
+    pt::ptree tree;
+    auto g = util::fail_guard([&]() {
+      std::ostringstream data;
+      pt::write_xml(data, tree);
+      response->write(data.str());
+      response->close_connection_after_response = true;
+    });
+
+    auto args = request->parse_query_string();
+    auto bitrate_param = args.find("bitrate"s);
+    if (bitrate_param == args.end()) {
+      tree.put("root.bitrate", 0);
+      tree.put("root.<xmlattr>.status_code", 400);
+      tree.put("root.<xmlattr>.status_message", "Missing bitrate parameter");
+      return;
+    }
+
+    int bitrate = 0;
+    try {
+      bitrate = std::stoi(bitrate_param->second);
+    } catch (...) {
+      tree.put("root.bitrate", 0);
+      tree.put("root.<xmlattr>.status_code", 400);
+      tree.put("root.<xmlattr>.status_message", "Invalid bitrate parameter");
+      return;
+    }
+
+    if (bitrate <= 0 || bitrate > 800000) {
+      tree.put("root.bitrate", 0);
+      tree.put("root.<xmlattr>.status_code", 400);
+      tree.put("root.<xmlattr>.status_message", "Invalid bitrate value. Must be between 1 and 800000 Kbps");
+      return;
+    }
+
+    if (stream::session::change_bitrate(bitrate)) {
+      tree.put("root.bitrate", 1);
+      tree.put("root.<xmlattr>.status_code", 200);
+      tree.put("root.<xmlattr>.bitrate", bitrate);
+      tree.put("root.<xmlattr>.status_message", "Bitrate updated");
+      BOOST_LOG(info) << "NVHTTP API: Dynamic bitrate changed to " << bitrate << " Kbps";
+    } else {
+      tree.put("root.bitrate", 0);
+      tree.put("root.<xmlattr>.status_code", 404);
+      tree.put("root.<xmlattr>.status_message", "No active streaming session found");
+    }
+  }
+
+  /**
+   * @brief Enumerate available host displays as JSON for VoidLink / Foundation clients (GET /displays).
+   *
+   * @param response HTTPS response object.
+   * @param request HTTPS request object.
+   */
+  void get_displays(resp_https_t response, req_https_t request) {
+    print_req<SunshineHTTPS>(request);
+
+    nlohmann::json response_json;
+    response_json["status_code"] = 200;
+    response_json["status_message"] = "OK";
+
+    nlohmann::json displays_array = nlohmann::json::array();
+#ifdef __APPLE__
+    const auto display_names = platf::display_names(platf::mem_type_e::videotoolbox);
+#else
+    const auto display_names = platf::display_names(platf::mem_type_e::system);
+#endif
+    for (std::size_t i = 0; i < display_names.size(); ++i) {
+      const auto &name = display_names[i];
+      displays_array.push_back({
+        {"index", static_cast<int>(i)},
+        {"display_name", name},
+        {"device_id", name},
+        {"friendly_name", name},
+        {"is_primary", i == 0},
+        {"current_scale_percent", nullptr},
+        {"recommended_scale_percent", nullptr},
+        {"supported_scale_percents", nlohmann::json::array()},
+        {"scale_set_supported", false},
+      });
+    }
+    response_json["count"] = static_cast<int>(displays_array.size());
+    response_json["displays"] = std::move(displays_array);
+
+    SimpleWeb::CaseInsensitiveMultimap headers;
+    headers.emplace("Content-Type", "application/json");
+    response->write(SimpleWeb::StatusCode::success_ok, response_json.dump(), headers);
+    response->close_connection_after_response = true;
+  }
+
   void start() {
     platf::set_thread_name("nvhttp");
     auto shutdown_event = mail::man->event<bool>(mail::shutdown);
@@ -1756,6 +1868,8 @@ namespace nvhttp {
       resume(host_audio, resp, req);
     };
     https_server.resource["^/cancel$"]["GET"] = cancel;
+    https_server.resource["^/bitrate$"]["GET"] = change_bitrate;
+    https_server.resource["^/displays$"]["GET"] = get_displays;
 
     https_server.config.reuse_address = true;
     https_server.config.address = net::get_bind_address(address_family);

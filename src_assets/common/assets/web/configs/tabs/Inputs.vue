@@ -123,6 +123,15 @@ watch(
               default="true"
     ></Checkbox>
 
+    <!-- Bidirectional Clipboard Sync (macOS) -->
+    <Checkbox class="mb-3"
+              v-if="platform === 'macos'"
+              id="clipboard_sync"
+              locale-prefix="config"
+              v-model="config.clipboard_sync"
+              default="true"
+    ></Checkbox>
+
     <!-- Virtual gamepad backend policy -->
     <div class="mb-3" v-if="platform === 'windows' || platform === 'macos'">
       <label for="gamepad_driver" class="form-label">{{ $t('config.gamepad_driver') }}</label>

@@ -51,8 +51,10 @@ constexpr int IDX_SET_MOTION_EVENT = 13;  ///< Control-stream message index for 
 constexpr int IDX_SET_RGB_LED = 14;  ///< Control-stream message index for set rgb led.
 constexpr int IDX_SET_ADAPTIVE_TRIGGERS = 15;  ///< Control-stream message index for set adaptive triggers.
 constexpr int IDX_SET_PLAYER_LEDS = 16;  ///< Control-stream message index for set player indicator LEDs.
+constexpr int IDX_DYNAMIC_PARAM_CHANGE = 17;  ///< Control-stream message index for dynamic parameter changes.
+constexpr int IDX_CLIPBOARD = 18;  ///< Control-stream message index for clipboard sync.
 
-static const std::array<short, 17> packetTypes = {
+static const std::array<short, 19> packetTypes = {
   0x0305,  // Start A
   0x0307,  // Start B
   0x0301,  // Invalidate reference frames
@@ -70,6 +72,8 @@ static const std::array<short, 17> packetTypes = {
   0x5502,  // Set RGB LED (Sunshine protocol extension)
   0x5503,  // Set Adaptive triggers (Sunshine protocol extension)
   0x5504,  // Set player indicator LEDs (Sunshine protocol extension)
+  0x5506,  // Dynamic parameter change (Sunshine protocol extension)
+  0x5508,  // Clipboard sync (Sunshine protocol extension)
 };
 
 namespace asio = boost::asio;
@@ -523,6 +527,7 @@ namespace stream {
       std::uint64_t gcm_iv_counter;  ///< Counter incorporated into video AES-GCM initialization vectors.
 
       safe::mail_raw_t::event_t<bool> idr_events;  ///< Event requesting an instantaneous decoder refresh frame.
+      safe::mail_raw_t::event_t<int> bitrate_events;  ///< Event carrying a runtime bitrate update in Kbps.
       safe::mail_raw_t::event_t<std::pair<int64_t, int64_t>> invalidate_ref_frames_events;  ///< Event carrying the reference-frame range to invalidate.
 
       std::unique_ptr<platf::deinit_t> qos;  ///< Lifetime guard for video-socket QoS configuration.
@@ -1185,6 +1190,66 @@ namespace stream {
   }
 
   /**
+   * @brief Send a runtime bitrate confirmation callback (0x5506) to a capable client.
+   *
+   * @param session Active streaming session.
+   * @param bitrate_kbps Applied bitrate in Kbps.
+   * @return True if the packet was sent.
+   */
+  bool send_bitrate_callback(session_t *session, int bitrate_kbps) {
+    if (!session->control.peer || !(session->config.mlFeatureFlags & platf::platform_caps::bitrate_callback)) {
+      return false;
+    }
+
+    struct __attribute__((packed)) control_dynamic_bitrate_t {
+      control_header_v2 header;
+      boost::endian::little_uint32_t param_type;
+      boost::endian::little_int32_t bitrate_kbps;
+    } plaintext {};
+
+    plaintext.header.type = packetTypes[IDX_DYNAMIC_PARAM_CHANGE];
+    plaintext.header.payloadLength = sizeof(plaintext) - sizeof(control_header_v2);
+    plaintext.param_type = 2;  // BITRATE
+    plaintext.bitrate_kbps = bitrate_kbps;
+
+    std::array<std::uint8_t, sizeof(control_encrypted_t) + crypto::cipher::round_to_pkcs7_padded(sizeof(plaintext)) + crypto::cipher::tag_size>
+      encrypted_payload;
+    auto payload = encode_control(session, util::view(plaintext), encrypted_payload);
+    return session->broadcast_ref->control_server.send(payload, session->control.peer) == 0;
+  }
+
+#ifdef __APPLE__
+  /**
+   * @brief Send a UTF-8 clipboard text payload (0x5508) to a capable client.
+   *
+   * @param session Active streaming session.
+   * @param text UTF-8 clipboard text (capped at 65000 bytes).
+   * @return True if the packet was sent.
+   */
+  bool send_clipboard(session_t *session, std::string_view text) {
+    if (!session->control.peer || !(session->config.mlFeatureFlags & platf::platform_caps::clipboard_text)) {
+      return false;
+    }
+    if (text.empty() || text.size() > 65000) {
+      return false;
+    }
+    std::vector<std::uint8_t> plaintext(sizeof(control_header_v2) + text.size());
+    auto *hdr = reinterpret_cast<control_header_v2 *>(plaintext.data());
+    hdr->type = packetTypes[IDX_CLIPBOARD];
+    hdr->payloadLength = static_cast<std::uint16_t>(text.size());
+    std::memcpy(plaintext.data() + sizeof(control_header_v2), text.data(), text.size());
+
+    auto encrypted = std::make_unique<std::array<std::uint8_t, 65536>>();
+    auto payload = encode_control(
+      session,
+      std::string_view {reinterpret_cast<const char *>(plaintext.data()), plaintext.size()},
+      *encrypted
+    );
+    return session->broadcast_ref->control_server.send(payload, session->control.peer) == 0;
+  }
+#endif
+
+  /**
    * @brief Run the broadcast control-channel worker thread.
    *
    * @param server RTSP server instance handling the request.
@@ -1236,6 +1301,39 @@ namespace stream {
 
       session->video.invalidate_ref_frames_events->raise(std::make_pair(firstFrame, lastFrame));
     });
+
+    server->map(packetTypes[IDX_DYNAMIC_PARAM_CHANGE], [&](session_t *session, const std::string_view &payload) {
+      if (payload.size() != 8) {
+        BOOST_LOG(warning) << "Invalid 0x5506 dynamic param payload size: " << payload.size();
+        return;
+      }
+      const auto read_le32 = [&](std::size_t off) -> std::int32_t {
+        const auto u = static_cast<std::uint32_t>(static_cast<std::uint8_t>(payload[off])) |
+                       (static_cast<std::uint32_t>(static_cast<std::uint8_t>(payload[off + 1])) << 8) |
+                       (static_cast<std::uint32_t>(static_cast<std::uint8_t>(payload[off + 2])) << 16) |
+                       (static_cast<std::uint32_t>(static_cast<std::uint8_t>(payload[off + 3])) << 24);
+        return static_cast<std::int32_t>(u);
+      };
+      const int param_type = read_le32(0);
+      const int value = read_le32(4);
+      if (param_type == 2 && value > 0 && value <= 800000) {
+        const int applied = config::video.max_bitrate > 0 ? std::min(value, config::video.max_bitrate) : value;
+        BOOST_LOG(info) << "Client requested dynamic bitrate: " << applied << " Kbps";
+        session->video.bitrate_events->raise(applied);
+        send_bitrate_callback(session, applied);
+      }
+    });
+
+#ifdef __APPLE__
+    server->map(packetTypes[IDX_CLIPBOARD], [](session_t * /*session*/, const std::string_view &payload) {
+      if (!config::input.clipboard_sync || payload.empty()) {
+        return;
+      }
+      if (!platf::clipboard::write_text(payload)) {
+        BOOST_LOG(debug) << "Failed to write inbound clipboard text (" << payload.size() << " bytes)"sv;
+      }
+    });
+#endif
 
     server->map(packetTypes[IDX_INPUT_DATA], [&](session_t *session, const std::string_view &payload) {
       BOOST_LOG(debug) << "type [IDX_INPUT_DATA]"sv;
@@ -1338,6 +1436,10 @@ namespace stream {
     // termination when we shut down.
     auto shutdown_event = mail::man->event<bool>(mail::shutdown);
     auto broadcast_shutdown_event = mail::man->event<bool>(mail::broadcast_shutdown);
+#ifdef __APPLE__
+    auto last_clipboard_poll = std::chrono::steady_clock::now();
+    std::int64_t last_clipboard_change = platf::clipboard::change_count();
+#endif
     while (!shutdown_event->peek() && !broadcast_shutdown_event->peek()) {
       bool has_session_awaiting_peer = false;
 
@@ -1345,6 +1447,25 @@ namespace stream {
         auto lg = server->_sessions.lock();
 
         auto now = std::chrono::steady_clock::now();
+
+#ifdef __APPLE__
+        if (config::input.clipboard_sync && !server->_sessions->empty() && now - last_clipboard_poll >= 200ms) {
+          last_clipboard_poll = now;
+          const auto cc = platf::clipboard::change_count();
+          if (cc >= 0 && cc != last_clipboard_change) {
+            last_clipboard_change = cc;
+            if (!platf::clipboard::is_echo_change(cc)) {
+              if (auto text = platf::clipboard::read_text(); text && !text->empty()) {
+                for (auto *s : *server->_sessions) {
+                  if (s && s->state.load(std::memory_order_acquire) == session::state_e::RUNNING) {
+                    send_clipboard(s, *text);
+                  }
+                }
+              }
+            }
+          }
+        }
+#endif
 
         KITTY_WHILE_LOOP(auto pos = std::begin(*server->_sessions), pos != std::end(*server->_sessions), {
           // Don't perform additional session processing if we're shutting down
@@ -2418,6 +2539,7 @@ namespace stream {
       };
 
       session->video.idr_events = mail->event<bool>(mail::idr);
+      session->video.bitrate_events = mail->event<int>(mail::bitrate_kbps);
       session->video.invalidate_ref_frames_events = mail->event<std::pair<int64_t, int64_t>>(mail::invalidate_ref_frames);
       session->video.lowseq = 0;
       session->video.ping_payload = launch_session.av_ping_payload;
@@ -2468,6 +2590,27 @@ namespace stream {
       session->mail = std::move(mail);
 
       return session;
+    }
+
+    bool change_bitrate(int bitrate_kbps) {
+      if (bitrate_kbps <= 0 || bitrate_kbps > 800000 || running_sessions.load() == 0) {
+        return false;
+      }
+      auto broadcast_ref = broadcast.ref();
+      if (!broadcast_ref) {
+        return false;
+      }
+      const int applied = config::video.max_bitrate > 0 ? std::min(bitrate_kbps, config::video.max_bitrate) : bitrate_kbps;
+      bool updated = false;
+      auto lg = broadcast_ref->control_server._sessions.lock();
+      for (auto *session_p : *broadcast_ref->control_server._sessions) {
+        if (session_p && session_p->state.load(std::memory_order_relaxed) == state_e::RUNNING) {
+          session_p->video.bitrate_events->raise(applied);
+          send_bitrate_callback(session_p, applied);
+          updated = true;
+        }
+      }
+      return updated;
     }
   }  // namespace session
 }  // namespace stream

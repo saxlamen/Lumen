@@ -870,6 +870,7 @@ namespace config {
     true,  // macos_smooth_scrolling
     "disabled"s,  // macos_smooth_scrolling_diagnostics
     true,  // native pen/touch support
+    true,  // bidirectional clipboard sync enabled by default
   };
 
   /**
@@ -1944,6 +1945,7 @@ namespace config {
     bool_f(vars, "macos_smooth_scrolling", input.macos_smooth_scrolling);
     string_restricted_f(vars, "macos_smooth_scrolling_diagnostics", input.macos_smooth_scrolling_diagnostics, {"disabled", "enabled", "trace"});
     bool_f(vars, "native_pen_touch", input.native_pen_touch);
+    bool_f(vars, "clipboard_sync", input.clipboard_sync);
 
     bool_f(vars, "notify_pre_releases", sunshine.notify_pre_releases);
     bool_f(vars, "system_tray", sunshine.system_tray);

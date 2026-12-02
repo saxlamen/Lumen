@@ -400,6 +400,38 @@ namespace platf {
   };
 
   // These values must match Limelight-internal.h's SS_FF_* constants!
+  namespace clipboard {
+    /**
+     * @brief Return the current system clipboard change counter.
+     *
+     * @return Monotonic change counter, or -1 if unsupported.
+     */
+    std::int64_t change_count();
+
+    /**
+     * @brief Check whether a clipboard change counter corresponds to our own write.
+     *
+     * @param current_count Change counter to test.
+     * @return True if this change was caused by write_text().
+     */
+    bool is_echo_change(std::int64_t current_count);
+
+    /**
+     * @brief Read UTF-8 text from the system clipboard.
+     *
+     * @return UTF-8 string if text is present.
+     */
+    std::optional<std::string> read_text();
+
+    /**
+     * @brief Write UTF-8 text to the system clipboard.
+     *
+     * @param text UTF-8 text payload.
+     * @return True on success.
+     */
+    bool write_text(std::string_view text);
+  }  // namespace clipboard
+
   namespace platform_caps {
     /**
      * @brief Bitset containing platform capability flags.
@@ -414,6 +446,9 @@ namespace platf {
      * @brief Capability bit indicating controller touchpad and motion support.
      */
     constexpr caps_t controller_touch = 0x02;  // Controller touch and motion events
+    constexpr caps_t clipboard_text = 0x04;  // Clipboard text sync
+    constexpr caps_t clipboard_image = 0x08;  // Clipboard image sync
+    constexpr caps_t bitrate_callback = 0x4000;  // Runtime bitrate updates (0x5506)
   };  // namespace platform_caps
 
   /**
@@ -716,6 +751,13 @@ namespace platf {
      * @return Encoded frame, or one with empty data on failure.
      */
     virtual vt_encoded_frame encode_frame(uint64_t frame_index, bool force_idr) = 0;
+
+    /**
+     * @brief Update the encoder target bitrate in Kbps without recreating the session.
+     *
+     * @param bitrate_kbps Target bitrate in kilobits per second.
+     */
+    virtual void set_bitrate(int bitrate_kbps) {}
   };
 
   /**

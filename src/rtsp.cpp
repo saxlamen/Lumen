@@ -894,7 +894,13 @@ namespace rtsp_stream {
     std::stringstream ss;
 
     // Tell the client about our supported features
-    ss << "a=x-ss-general.featureFlags:" << (uint32_t) platf::get_capabilities() << std::endl;
+    auto caps = (uint32_t) platf::get_capabilities() | platf::platform_caps::bitrate_callback;
+#ifdef __APPLE__
+    if (config::input.clipboard_sync) {
+      caps |= platf::platform_caps::clipboard_text;
+    }
+#endif
+    ss << "a=x-ss-general.featureFlags:" << caps << std::endl;
 
     // Always request new control stream encryption if the client supports it
     uint32_t encryption_flags_supported = SS_ENC_CONTROL_V2 | SS_ENC_AUDIO;

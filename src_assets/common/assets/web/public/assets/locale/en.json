@@ -192,6 +192,8 @@
     "coder_cavlc": "cavlc -- context adaptive variable-length coding - faster decode",
     "configuration": "Configuration",
     "configuration_desc": "Configure Sunshine's host settings to match your streaming setup.",
+    "clipboard_sync": "Bidirectional Clipboard Sync",
+    "clipboard_sync_desc": "Synchronize clipboard text between the macOS host and compatible streaming clients.",
     "controller": "Enable Gamepad Input",
     "controller_desc": "Allows guests to control the host system with a gamepad / controller",
     "credentials_file": "Credentials File",

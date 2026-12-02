@@ -62,7 +62,7 @@ namespace {
       constexpr bool arm64 = false;
 #endif
       const bool try_low_latency = platf::vt::try_low_latency(codec, arm64);
-      bool low_latency = try_low_latency && create_session(codec, config, true);
+      low_latency = try_low_latency && create_session(codec, config, true);
       if (!low_latency && !create_session(codec, config, false)) {
         BOOST_LOG(error) << "VideoToolbox could not create a compression session"sv;
         return false;
@@ -189,6 +189,23 @@ namespace {
       result.frame_index = frame_index;
       result.idr = idr_out;
       return result;
+    }
+
+    /**
+     * @brief Dynamically update the target bitrate on the active compression session.
+     *
+     * @param requested_kbps Requested bitrate in Kbps.
+     */
+    void set_bitrate(int requested_kbps) {
+      if (!session || requested_kbps <= 0) {
+        return;
+      }
+      const int effective_kbps = config::video.max_bitrate > 0 ? std::min(requested_kbps, config::video.max_bitrate) : requested_kbps;
+      set_int_property(kVTCompressionPropertyKey_AverageBitRate, effective_kbps * 1000, "AverageBitRate"sv);
+      if (!low_latency) {
+        set_data_rate_limit(effective_kbps * 1000 / 8);
+      }
+      BOOST_LOG(info) << "VideoToolbox bitrate updated to "sv << effective_kbps << " Kbps"sv;
     }
 
   private:
@@ -331,6 +348,7 @@ namespace {
     int width = 0;
     int height = 0;
     int framerate = 60;
+    bool low_latency = false;
 
     std::mutex mutex;
     std::condition_variable cv;
@@ -405,6 +423,12 @@ namespace {
         return {};
       }
       return session->encode(pixel_buffer->buf, frame_index, force_idr);
+    }
+
+    void set_bitrate(int bitrate_kbps) override {
+      if (session) {
+        session->set_bitrate(bitrate_kbps);
+      }
     }
 
   private:

@@ -53,6 +53,7 @@ set(PLATFORM_TARGET_FILES
         "${CMAKE_SOURCE_DIR}/src/platform/macos/av_img_t.h"
         "${CMAKE_SOURCE_DIR}/src/platform/macos/av_video.h"
         "${CMAKE_SOURCE_DIR}/src/platform/macos/av_video.m"
+        "${CMAKE_SOURCE_DIR}/src/platform/macos/clipboard_macos.mm"
         "${CMAKE_SOURCE_DIR}/src/platform/macos/display.mm"
         "${CMAKE_SOURCE_DIR}/src/platform/macos/display_helpers.h"
         "${CMAKE_SOURCE_DIR}/src/platform/macos/display_helpers.mm"
@@ -98,6 +99,7 @@ endif()
 # virtual_display.m uses ARC (required for CGVirtualDisplay private API lifecycle management)
 set_source_files_properties(
         "${CMAKE_SOURCE_DIR}/src/platform/macos/virtual_display.m"
+        "${CMAKE_SOURCE_DIR}/src/platform/macos/clipboard_macos.mm"
         PROPERTIES COMPILE_FLAGS "-fobjc-arc")
 
 # Build vd_helper: standalone subprocess for creating CGVirtualDisplay
